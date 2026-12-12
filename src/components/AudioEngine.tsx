@@ -4,27 +4,36 @@ import { usePlayerStore } from '../stores/playerStore';
 export function AudioEngine() {
   const audioRef = useRef<HTMLAudioElement>(null);
   const prevUrlRef = useRef<string | null>(null);
+  const prevTrackSeqRef = useRef<number>(0);
+  const prevSeekSeqRef = useRef<number>(0);
   const isSwitchingTrackRef = useRef(false);
+  // Guard against onTrackEnded firing multiple times for the same end event
+  const isHandlingEndRef = useRef(false);
 
   const {
     audioUrl,
+    trackSeq,
+    seekRequest,
     isPlaying,
     volume,
-    currentTime,
-    repeat,
     setCurrentTime,
     setDuration,
     setIsPlaying,
+    resetPlaybackErrors,
     onTrackEnded,
+    onTrackError,
   } = usePlayerStore();
 
-  // Handle URL changes
+  // ── Track load / restart (handles both new URLs and same-URL replays) ────
   useEffect(() => {
     const audio = audioRef.current;
     if (!audio) return;
-    if (audioUrl === prevUrlRef.current) return;
+    if (audioUrl === prevUrlRef.current && trackSeq === prevTrackSeqRef.current) return;
 
+    const isSameUrl = audioUrl === prevUrlRef.current;
     prevUrlRef.current = audioUrl;
+    prevTrackSeqRef.current = trackSeq;
+    isHandlingEndRef.current = false;
 
     if (!audioUrl) {
       audio.pause();
@@ -34,8 +43,12 @@ export function AudioEngine() {
     }
 
     isSwitchingTrackRef.current = true;
-    audio.src = audioUrl;
-    audio.load();
+    if (isSameUrl) {
+      audio.currentTime = 0;
+    } else {
+      audio.src = audioUrl;
+      audio.load();
+    }
 
     if (isPlaying) {
       const playPromise = audio.play();
@@ -44,9 +57,10 @@ export function AudioEngine() {
           .then(() => {
             isSwitchingTrackRef.current = false;
           })
-          .catch((err: any) => {
+          .catch((err: unknown) => {
             isSwitchingTrackRef.current = false;
-            if (err?.name !== 'AbortError') {
+            const name = err instanceof Error ? err.name : '';
+            if (name !== 'AbortError') {
               console.error('Audio playback failed:', err, 'URL:', audioUrl);
               setIsPlaying(false);
             }
@@ -55,10 +69,12 @@ export function AudioEngine() {
     } else {
       isSwitchingTrackRef.current = false;
     }
+  // isPlaying intentionally omitted: play/pause toggles on an existing track
+  // are handled by the separate effect below.
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [audioUrl]);
+  }, [audioUrl, trackSeq]);
 
-  // Handle play / pause toggle for same track
+  // ── Play / pause toggle for the same track ───────────────────────────────
   useEffect(() => {
     const audio = audioRef.current;
     if (!audio || !audioUrl) return;
@@ -68,47 +84,55 @@ export function AudioEngine() {
       if (audio.paused) {
         const playPromise = audio.play();
         if (playPromise !== undefined) {
-          playPromise.catch((err: any) => {
-            if (err?.name !== 'AbortError') {
+          playPromise.catch((err: unknown) => {
+            const name = err instanceof Error ? err.name : '';
+            if (name !== 'AbortError') {
               console.warn('Playback toggle error:', err);
               setIsPlaying(false);
             }
           });
         }
       }
-    } else {
-      if (!audio.paused) {
-        audio.pause();
-      }
+    } else if (!audio.paused) {
+      audio.pause();
     }
   }, [isPlaying, setIsPlaying, audioUrl]);
 
-  // Handle volume
+  // ── Volume ────────────────────────────────────────────────────────────────
   useEffect(() => {
     const audio = audioRef.current;
     if (!audio) return;
     audio.volume = Math.max(0, Math.min(1, volume));
   }, [volume]);
 
-  // Handle seeking
+  // ── Explicit Seeking ──────────────────────────────────────────────────────
   useEffect(() => {
     const audio = audioRef.current;
-    if (!audio || !Number.isFinite(currentTime)) return;
-    if (Math.abs(audio.currentTime - currentTime) > 0.5) {
-      audio.currentTime = currentTime;
+    if (!audio || seekRequest.seq === prevSeekSeqRef.current) return;
+    prevSeekSeqRef.current = seekRequest.seq;
+    if (Number.isFinite(seekRequest.time)) {
+      audio.currentTime = seekRequest.time;
     }
-  }, [currentTime]);
+  }, [seekRequest]);
 
   return (
     <audio
       ref={audioRef}
       preload="auto"
-      loop={repeat === 'one'}
       onTimeUpdate={(e) => setCurrentTime(e.currentTarget.currentTime)}
       onLoadedMetadata={(e) => setDuration(e.currentTarget.duration || 0)}
-      onEnded={() => void onTrackEnded()}
+      onEnded={() => {
+        if (isHandlingEndRef.current) return;
+        isHandlingEndRef.current = true;
+        void onTrackEnded().finally(() => {
+          setTimeout(() => {
+            isHandlingEndRef.current = false;
+          }, 300);
+        });
+      }}
       onPlay={() => {
         isSwitchingTrackRef.current = false;
+        resetPlaybackErrors();
         setIsPlaying(true);
       }}
       onPause={() => {
@@ -118,10 +142,12 @@ export function AudioEngine() {
       }}
       onError={(e) => {
         isSwitchingTrackRef.current = false;
+        isHandlingEndRef.current = false;
         const err = e.currentTarget.error;
         const src = e.currentTarget.src;
         if (err && src) {
           console.error('Audio element error:', err.code, '-', err.message, '| URL:', src);
+          void onTrackError();
         }
       }}
     />

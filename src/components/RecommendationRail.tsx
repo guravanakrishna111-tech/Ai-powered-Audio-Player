@@ -1,7 +1,6 @@
-import { useEffect, useState } from 'react';
 import { Play } from 'lucide-react';
-import { toArtworkUrl } from '../api/client';
 import type { RecommendationItem, Song } from '../types/music';
+import { SongArtwork } from './SongArtwork';
 import './RecommendationRail.css';
 
 interface RecommendationRailProps {
@@ -86,35 +85,16 @@ function RecommendationCard({
   item: RecommendationItem;
   onPlay: () => void;
 }) {
-  const [artworkUrl, setArtworkUrl] = useState<string | null>(null);
-
-  useEffect(() => {
-    let active = true;
-    if (!item.song.artwork_path) {
-      setArtworkUrl(null);
-      return;
-    }
-    void (async () => {
-      try {
-        const url = await toArtworkUrl(item.song.artwork_path!);
-        if (active) {
-          setArtworkUrl(url);
-        }
-      } catch {
-        if (active) {
-          setArtworkUrl(null);
-        }
-      }
-    })();
-    return () => {
-      active = false;
-    };
-  }, [item.song.artwork_path]);
-
   return (
-    <button className="recommendation-card" onClick={onPlay}>
-      <div className="artwork recommendation-artwork">
-        {artworkUrl ? <img src={artworkUrl} alt="" /> : <span>♫</span>}
+    <button type="button" className="recommendation-card" onClick={onPlay}>
+      <div className="recommendation-artwork">
+        <SongArtwork
+          songId={item.song.id}
+          artworkPath={item.song.artwork_path}
+          alt={item.song.title}
+          size={56}
+          rounded={14}
+        />
       </div>
       <div className="recommendation-content">
         <div className="recommendation-topline">
@@ -137,4 +117,3 @@ function RecommendationCard({
     </button>
   );
 }
-

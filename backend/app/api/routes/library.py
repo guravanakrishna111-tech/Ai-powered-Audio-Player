@@ -88,6 +88,8 @@ def get_song_artwork(song_id: int):
 @router.post("/songs/{song_id}/favorite")
 def toggle_favorite(song_id: int) -> dict:
     is_favorite = repo.toggle_favorite(song_id)
+    if is_favorite is None:
+        raise HTTPException(status_code=404, detail="Song not found")
     return {"song_id": song_id, "is_favorite": is_favorite}
 
 

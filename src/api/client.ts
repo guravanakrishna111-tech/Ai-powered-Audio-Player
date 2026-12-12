@@ -1,6 +1,7 @@
 import type {
   Album,
   Artist,
+  Playlist,
   ProcessingProgress,
   RecommendationResponse,
   ScanProgress,
@@ -49,6 +50,32 @@ export const api = {
     request<{ ok: boolean }>(`/api/songs/${songId}/played`, { method: 'POST' }),
   getRecommendations: (songId: number, limit = 5) =>
     request<RecommendationResponse>(`/api/recommendations/${songId}?limit=${limit}`),
+
+  // Playlists
+  getPlaylists: () => request<{ playlists: Playlist[] }>('/api/playlists'),
+  getPlaylist: (playlistId: number) => request<{ playlist: Playlist }>(`/api/playlists/${playlistId}`),
+  createPlaylist: (payload: { name: string; description?: string | null; cover_image?: string | null }) =>
+    request<{ playlist: Playlist }>('/api/playlists', { method: 'POST', body: JSON.stringify(payload) }),
+  updatePlaylist: (
+    playlistId: number,
+    payload: { name?: string; description?: string | null; cover_image?: string | null },
+  ) =>
+    request<{ playlist: Playlist }>(`/api/playlists/${playlistId}`, {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    }),
+  deletePlaylist: (playlistId: number) =>
+    request<{ ok: boolean; playlist_id: number }>(`/api/playlists/${playlistId}`, { method: 'DELETE' }),
+  addSongToPlaylist: (playlistId: number, songId: number) =>
+    request<{ playlist: Playlist }>(`/api/playlists/${playlistId}/songs`, {
+      method: 'POST',
+      body: JSON.stringify({ song_id: songId }),
+    }),
+  removeSongFromPlaylist: (playlistId: number, songId: number) =>
+    request<{ playlist: Playlist }>(`/api/playlists/${playlistId}/songs/${songId}`, {
+      method: 'DELETE',
+    }),
+
   addFolder: (path: string) =>
     request<{ ok: boolean; added_path?: string; folders: { id: number; path: string; enabled: number }[] }>('/api/folders', { method: 'POST', body: JSON.stringify({ path }) }),
   getFolders: () => request<{ folders: { id: number; path: string; enabled: number }[] }>('/api/folders'),

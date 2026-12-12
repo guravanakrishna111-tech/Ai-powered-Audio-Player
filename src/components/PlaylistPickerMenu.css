@@ -1,0 +1,132 @@
+.playlist-picker {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+
+.playlist-popover {
+  position: absolute;
+  z-index: 60;
+  width: 240px;
+  padding: 10px;
+  border-radius: 14px;
+  background: rgba(24, 24, 36, 0.98);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.5);
+  backdrop-filter: blur(14px);
+  animation: popoverFadeIn 0.14s ease-out;
+}
+
+.playlist-popover.align-right {
+  right: 0;
+}
+
+.playlist-popover.align-left {
+  left: 0;
+}
+
+.playlist-popover.dir-down {
+  top: calc(100% + 6px);
+}
+
+.playlist-popover.dir-up {
+  bottom: calc(100% + 10px);
+}
+
+@keyframes popoverFadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(4px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.playlist-popover-title {
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-secondary);
+  padding: 2px 6px 8px;
+}
+
+.playlist-popover-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  max-height: 180px;
+  overflow-y: auto;
+  margin-bottom: 8px;
+}
+
+.playlist-popover-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  padding: 7px 8px;
+  border-radius: 8px;
+  font-size: 0.88rem;
+  text-align: left;
+  color: var(--text-primary);
+  transition: background 0.12s ease;
+}
+
+.playlist-popover-item:hover {
+  background: var(--bg-hover);
+}
+
+.playlist-popover-item.checked {
+  color: #a78bfa;
+  background: rgba(124, 92, 255, 0.12);
+}
+
+.playlist-popover-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.playlist-popover-check {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+.playlist-popover-create {
+  display: flex;
+  gap: 6px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
+}
+
+.playlist-popover-create input {
+  flex: 1;
+  min-width: 0;
+  padding: 6px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--bg-primary);
+  color: var(--text-primary);
+  font-size: 0.82rem;
+}
+
+.playlist-popover-add-btn {
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  display: grid;
+  place-items: center;
+  background: var(--accent);
+  color: white;
+  flex-shrink: 0;
+}
+
+.playlist-popover-add-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}

@@ -1,7 +1,7 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.api.routes import library, processing, recommendations, settings as settings_routes
+from app.api.routes import library, playlists, processing, recommendations, settings as settings_routes
 from app.services import engine
 
 app = FastAPI(title="AI Audio Player API", version="0.1.0")
@@ -15,6 +15,7 @@ app.add_middleware(
 )
 
 app.include_router(library.router, prefix="/api")
+app.include_router(playlists.router, prefix="/api")
 app.include_router(processing.router, prefix="/api")
 app.include_router(recommendations.router, prefix="/api")
 app.include_router(settings_routes.router, prefix="/api")

@@ -1,0 +1,65 @@
+.eq-bars {
+  display: inline-flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 2.5px;
+  height: 16px;
+  width: 18px;
+}
+
+.eq-bar {
+  width: 3px;
+  height: 4px;
+  border-radius: 999px;
+  background: var(--accent, #7c5cff);
+  transform-origin: bottom;
+}
+
+.eq-bars.playing .eq-bar {
+  animation: eqBounce 0.7s ease-in-out infinite alternate;
+}
+
+.eq-bars.paused .eq-bar {
+  height: 5px;
+  opacity: 0.55;
+}
+
+@keyframes eqBounce {
+  0% {
+    height: 4px;
+    opacity: 0.65;
+  }
+  50% {
+    height: 14px;
+    opacity: 1;
+  }
+  100% {
+    height: 7px;
+    opacity: 0.85;
+  }
+}
+
+.spectrum-visualizer {
+  display: flex;
+  align-items: flex-end;
+  gap: 4px;
+  height: 64px;
+  padding: 10px 14px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid var(--border);
+  overflow: hidden;
+}
+
+.spectrum-bar {
+  flex: 1;
+  min-width: 4px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #a78bfa 0%, var(--accent, #7c5cff) 65%, #3dd68c 100%);
+  transition: height 0.16s ease-out, opacity 0.2s ease;
+  opacity: 0.9;
+}
+
+.spectrum-visualizer.paused .spectrum-bar {
+  opacity: 0.35;
+}

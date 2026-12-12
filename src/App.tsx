@@ -15,18 +15,28 @@ import {
   useProgressPolling,
 } from './pages';
 import { initApi } from './api/client';
+import { usePlaylistStore } from './stores/playlistStore';
 
-function renderView(view: ViewId) {
+function renderView(view: ViewId, onNavigate: (v: ViewId) => void) {
   switch (view) {
-    case 'home': return <HomePage />;
-    case 'library': return <LibraryPage />;
-    case 'artists': return <ArtistsPage />;
-    case 'albums': return <AlbumsPage />;
-    case 'playlists': return <PlaylistsPage />;
-    case 'favorites': return <FavoritesPage />;
-    case 'now-playing': return <NowPlayingPage />;
-    case 'settings': return <SettingsPage />;
-    default: return <HomePage />;
+    case 'home':
+      return <HomePage onNavigate={onNavigate} />;
+    case 'library':
+      return <LibraryPage />;
+    case 'artists':
+      return <ArtistsPage />;
+    case 'albums':
+      return <AlbumsPage />;
+    case 'playlists':
+      return <PlaylistsPage onNavigate={onNavigate} />;
+    case 'favorites':
+      return <FavoritesPage onNavigate={onNavigate} />;
+    case 'now-playing':
+      return <NowPlayingPage onNavigate={onNavigate} />;
+    case 'settings':
+      return <SettingsPage />;
+    default:
+      return <HomePage onNavigate={onNavigate} />;
   }
 }
 
@@ -34,10 +44,14 @@ export default function App() {
   const [view, setView] = useState<ViewId>('home');
   const [ready, setReady] = useState(false);
   const { scan, processing } = useProgressPolling();
+  const fetchPlaylists = usePlaylistStore((s) => s.fetchPlaylists);
 
   useEffect(() => {
-    void initApi().then(() => setReady(true));
-  }, []);
+    void initApi().then(() => {
+      setReady(true);
+      void fetchPlaylists();
+    });
+  }, [fetchPlaylists]);
 
   if (!ready) {
     return (
@@ -52,9 +66,11 @@ export default function App() {
       <Sidebar activeView={view} onNavigate={setView} />
       <div className="main-content">
         <ProcessingBanner scan={scan} processing={processing} />
-        {renderView(view)}
+        <div key={view} className="page-transition">
+          {renderView(view, setView)}
+        </div>
       </div>
-      <PlayerBar />
+      <PlayerBar onNavigate={setView} />
       <AudioEngine />
     </div>
   );

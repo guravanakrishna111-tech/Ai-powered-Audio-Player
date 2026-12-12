@@ -124,6 +124,7 @@ CREATE TABLE IF NOT EXISTS playlists (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     name TEXT NOT NULL,
     description TEXT,
+    cover_image TEXT,
     is_smart INTEGER NOT NULL DEFAULT 0,
     created_at REAL NOT NULL DEFAULT (unixepoch('subsec')),
     updated_at REAL NOT NULL DEFAULT (unixepoch('subsec'))

@@ -16,6 +16,21 @@ export interface Song {
   album_year: number | null;
 }
 
+export interface Playlist {
+  id: number;
+  name: string;
+  description: string | null;
+  cover_image: string | null;
+  is_smart: number;
+  created_at: number;
+  updated_at: number;
+  song_count: number;
+  total_duration: number;
+  song_ids: number[];
+  preview_song_id: number | null;
+  songs?: Song[];
+}
+
 export interface RecommendationItem {
   rank: number;
   score: number;

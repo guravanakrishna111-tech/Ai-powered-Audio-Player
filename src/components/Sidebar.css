@@ -1,6 +1,6 @@
 .sidebar {
   grid-row: 1 / 3;
-  background: rgba(18, 18, 26, 0.92);
+  background: rgba(16, 16, 24, 0.94);
   border-right: 1px solid var(--border);
   padding: 24px 16px;
   display: flex;
@@ -23,6 +23,7 @@
   place-items: center;
   background: linear-gradient(135deg, var(--accent), #a78bfa);
   font-size: 1.2rem;
+  flex-shrink: 0;
 }
 
 .sidebar-brand strong {
@@ -40,14 +41,21 @@
   gap: 4px;
 }
 
+.nav-divider {
+  height: 1px;
+  background: var(--border);
+  margin: 10px 8px;
+}
+
 .nav-item {
   display: flex;
   align-items: center;
   gap: 12px;
-  padding: 12px 14px;
+  padding: 11px 14px;
   border-radius: 12px;
   color: var(--text-secondary);
   text-align: left;
+  transition: background 0.15s ease, color 0.15s ease, transform 0.12s ease;
 }
 
 .nav-item:hover,
@@ -58,4 +66,83 @@
 
 .nav-item.active {
   color: white;
+  font-weight: 600;
+}
+
+.nav-label {
+  flex: 1;
+}
+
+.nav-badge {
+  font-size: 0.72rem;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--text-secondary);
+}
+
+.nav-live-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--text-muted);
+}
+
+.nav-live-dot.playing {
+  background: var(--success, #3dd68c);
+  box-shadow: 0 0 8px rgba(61, 214, 140, 0.7);
+  animation: pulseDot 1.6s ease-in-out infinite;
+}
+
+@keyframes pulseDot {
+  0%, 100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+  50% {
+    transform: scale(1.3);
+    opacity: 0.65;
+  }
+}
+
+@media (max-width: 900px) {
+  .sidebar {
+    grid-row: 1;
+    grid-column: 1;
+    border-right: none;
+    border-bottom: 1px solid var(--border);
+    padding: 10px 12px;
+    flex-direction: row;
+    align-items: center;
+    gap: 12px;
+    overflow-x: auto;
+  }
+
+  .sidebar-brand {
+    display: none;
+  }
+
+  .sidebar-nav {
+    flex-direction: row;
+    align-items: center;
+    gap: 6px;
+    width: 100%;
+  }
+
+  .nav-divider {
+    width: 1px;
+    height: 22px;
+    margin: 0 4px;
+    flex-shrink: 0;
+  }
+
+  .nav-item {
+    padding: 8px 12px;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+
+  .nav-badge {
+    display: none;
+  }
 }

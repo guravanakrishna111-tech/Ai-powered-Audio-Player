@@ -18,6 +18,11 @@ class Database:
         schema_path = Path(__file__).parent / "schema.sql"
         with self.connection() as conn:
             conn.executescript(schema_path.read_text(encoding="utf-8"))
+            # Lightweight idempotent migration for existing databases created
+            # before playlists.cover_image was added.
+            cols = {row["name"] for row in conn.execute("PRAGMA table_info(playlists)").fetchall()}
+            if "cover_image" not in cols:
+                conn.execute("ALTER TABLE playlists ADD COLUMN cover_image TEXT")
             conn.commit()
 
     @contextmanager
