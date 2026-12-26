@@ -6,14 +6,14 @@ PRAGMA journal_mode = WAL;
 CREATE TABLE IF NOT EXISTS settings (
     key TEXT PRIMARY KEY,
     value TEXT NOT NULL,
-    updated_at REAL NOT NULL DEFAULT (unixepoch('subsec'))
+    updated_at REAL NOT NULL DEFAULT ((julianday('now') - 2440587.5) * 86400.0)
 );
 
 CREATE TABLE IF NOT EXISTS artists (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     name TEXT NOT NULL,
     normalized_name TEXT NOT NULL UNIQUE,
-    created_at REAL NOT NULL DEFAULT (unixepoch('subsec'))
+    created_at REAL NOT NULL DEFAULT ((julianday('now') - 2440587.5) * 86400.0)
 );
 
 CREATE TABLE IF NOT EXISTS albums (
@@ -23,7 +23,7 @@ CREATE TABLE IF NOT EXISTS albums (
     album_artist_id INTEGER REFERENCES artists(id),
     year INTEGER,
     artwork_path TEXT,
-    created_at REAL NOT NULL DEFAULT (unixepoch('subsec')),
+    created_at REAL NOT NULL DEFAULT ((julianday('now') - 2440587.5) * 86400.0),
     UNIQUE(normalized_title, album_artist_id)
 );
 
@@ -52,8 +52,8 @@ CREATE TABLE IF NOT EXISTS songs (
     is_favorite INTEGER NOT NULL DEFAULT 0,
     play_count INTEGER NOT NULL DEFAULT 0,
     last_played_at REAL,
-    created_at REAL NOT NULL DEFAULT (unixepoch('subsec')),
-    updated_at REAL NOT NULL DEFAULT (unixepoch('subsec'))
+    created_at REAL NOT NULL DEFAULT ((julianday('now') - 2440587.5) * 86400.0),
+    updated_at REAL NOT NULL DEFAULT ((julianday('now') - 2440587.5) * 86400.0)
 );
 
 CREATE TABLE IF NOT EXISTS song_metadata (
@@ -107,7 +107,7 @@ CREATE TABLE IF NOT EXISTS analysis_jobs (
     attempts INTEGER NOT NULL DEFAULT 0,
     max_attempts INTEGER NOT NULL DEFAULT 3,
     error_message TEXT,
-    created_at REAL NOT NULL DEFAULT (unixepoch('subsec')),
+    created_at REAL NOT NULL DEFAULT ((julianday('now') - 2440587.5) * 86400.0),
     started_at REAL,
     completed_at REAL
 );
@@ -117,7 +117,7 @@ CREATE TABLE IF NOT EXISTS music_folders (
     path TEXT NOT NULL UNIQUE,
     enabled INTEGER NOT NULL DEFAULT 1,
     last_scanned_at REAL,
-    created_at REAL NOT NULL DEFAULT (unixepoch('subsec'))
+    created_at REAL NOT NULL DEFAULT ((julianday('now') - 2440587.5) * 86400.0)
 );
 
 CREATE TABLE IF NOT EXISTS playlists (
@@ -126,15 +126,15 @@ CREATE TABLE IF NOT EXISTS playlists (
     description TEXT,
     cover_image TEXT,
     is_smart INTEGER NOT NULL DEFAULT 0,
-    created_at REAL NOT NULL DEFAULT (unixepoch('subsec')),
-    updated_at REAL NOT NULL DEFAULT (unixepoch('subsec'))
+    created_at REAL NOT NULL DEFAULT ((julianday('now') - 2440587.5) * 86400.0),
+    updated_at REAL NOT NULL DEFAULT ((julianday('now') - 2440587.5) * 86400.0)
 );
 
 CREATE TABLE IF NOT EXISTS playlist_songs (
     playlist_id INTEGER NOT NULL REFERENCES playlists(id) ON DELETE CASCADE,
     song_id INTEGER NOT NULL REFERENCES songs(id) ON DELETE CASCADE,
     position INTEGER NOT NULL,
-    added_at REAL NOT NULL DEFAULT (unixepoch('subsec')),
+    added_at REAL NOT NULL DEFAULT ((julianday('now') - 2440587.5) * 86400.0),
     PRIMARY KEY (playlist_id, song_id)
 );
 
@@ -145,7 +145,7 @@ CREATE TABLE IF NOT EXISTS duplicate_candidates (
     similarity_score REAL NOT NULL,
     match_reason TEXT NOT NULL,
     reviewed INTEGER NOT NULL DEFAULT 0,
-    created_at REAL NOT NULL DEFAULT (unixepoch('subsec')),
+    created_at REAL NOT NULL DEFAULT ((julianday('now') - 2440587.5) * 86400.0),
     UNIQUE(song_id_a, song_id_b)
 );
 
@@ -160,7 +160,7 @@ CREATE TABLE IF NOT EXISTS recommendation_history (
     latency_ms REAL NOT NULL,
     algorithm_version TEXT NOT NULL,
     config_version TEXT NOT NULL,
-    created_at REAL NOT NULL DEFAULT (unixepoch('subsec'))
+    created_at REAL NOT NULL DEFAULT ((julianday('now') - 2440587.5) * 86400.0)
 );
 
 CREATE TABLE IF NOT EXISTS enrichment_cache (
@@ -168,7 +168,7 @@ CREATE TABLE IF NOT EXISTS enrichment_cache (
     lookup_key TEXT NOT NULL UNIQUE,
     provider TEXT NOT NULL,
     response_json TEXT NOT NULL,
-    created_at REAL NOT NULL DEFAULT (unixepoch('subsec')),
+    created_at REAL NOT NULL DEFAULT ((julianday('now') - 2440587.5) * 86400.0),
     expires_at REAL
 );
 

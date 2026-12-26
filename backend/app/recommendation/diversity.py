@@ -81,10 +81,13 @@ def apply_diversity(
 
         effective_score = item.score
         if count >= max_per_artist:
-            effective_score = item.score * (1.0 - penalty)
+            # Progressive penalty: each extra track from the same artist is demoted further
+            overflow = count - max_per_artist + 1
+            applied_penalty = min(0.60, penalty * (1.0 + 0.5 * (overflow - 1)))
+            effective_score = item.score * (1.0 - applied_penalty)
             # Record the diversity adjustment in the breakdown details so the
             # audit trail is honest about what happened.
-            item.breakdown.details["diversity_penalty"] = round(penalty, 4)
+            item.breakdown.details["diversity_penalty"] = round(applied_penalty, 4)
 
         artist_counts[artist_key] = count + 1
 

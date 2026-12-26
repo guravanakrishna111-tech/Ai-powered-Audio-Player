@@ -30,6 +30,8 @@ interface PlayerState {
   seekRequest: SeekRequest;
   /** Consecutive playback errors since the last track started playing cleanly */
   consecutiveErrors: number;
+  /** Human-readable error message from the most recent playback failure */
+  lastPlaybackError: string | null;
   /** Live optimistic favourite map (songId -> 0 | 1) synced across all views */
   favoriteOverrides: Record<number, number>;
 
@@ -123,6 +125,7 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
   trackSeq: 0,
   seekRequest: { time: 0, seq: 0 },
   consecutiveErrors: 0,
+  lastPlaybackError: null,
   favoriteOverrides: {},
 
   setQueue: async (songs, startIndex = 0) => {
@@ -150,6 +153,7 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
         recentlyPlayedIds: addRecentlyPlayed(state.recentlyPlayedIds, song.id),
         trackSeq: state.trackSeq + 1,
         consecutiveErrors: 0,
+        lastPlaybackError: null,
       };
     });
     void api.recordPlay(rawSong.id);
@@ -239,7 +243,7 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
     // ── AI mode ─────────────────────────────────────────────────────────────
     if (playMode === 'ai' && currentSong) {
       try {
-        const response = await api.getRecommendations(currentSong.id, 10);
+        const response = await api.getRecommendations(currentSong.id, 10, recentlyPlayedIds);
         if (reqId !== latestPlayRequestId) return;
 
         const recs = response.recommendations.map((item) => item.song);
@@ -380,8 +384,8 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
   setDuration: (duration) => set({ duration }),
   setIsPlaying: (playing) => set({ isPlaying: playing }),
   resetPlaybackErrors: () => {
-    if (get().consecutiveErrors !== 0) {
-      set({ consecutiveErrors: 0 });
+    if (get().consecutiveErrors !== 0 || get().lastPlaybackError !== null) {
+      set({ consecutiveErrors: 0, lastPlaybackError: null });
     }
   },
 
@@ -410,16 +414,24 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
    * Advances to the next track unless too many consecutive tracks fail.
    */
   onTrackError: async () => {
-    const { consecutiveErrors, queue } = get();
+    const { consecutiveErrors, queue, currentSong } = get();
     const nextErrorCount = consecutiveErrors + 1;
     const limit = Math.min(MAX_CONSECUTIVE_ERRORS, Math.max(1, queue.length));
+    const title = currentSong?.title ? `"${currentSong.title}"` : 'Track';
 
     if (nextErrorCount >= limit) {
-      set({ isPlaying: false, consecutiveErrors: nextErrorCount });
+      set({
+        isPlaying: false,
+        consecutiveErrors: nextErrorCount,
+        lastPlaybackError: `Unable to play ${title} (missing, corrupted, or unsupported file).`,
+      });
       return;
     }
 
-    set({ consecutiveErrors: nextErrorCount });
+    set({
+      consecutiveErrors: nextErrorCount,
+      lastPlaybackError: `Skipped ${title} due to a playback error.`,
+    });
     await get().next();
   },
 }));

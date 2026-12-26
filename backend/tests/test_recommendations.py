@@ -366,8 +366,8 @@ def test_diversity_unit_apply_diversity():
     assert scores[3] == pytest.approx(0.80 * 0.85, abs=1e-4)
     # song 4 is 1st from artist 20 → no penalty
     assert scores[4] == pytest.approx(0.75)
-    # song 5 is 4th from artist 10 → score × 0.85
-    assert scores[5] == pytest.approx(0.70 * 0.85, abs=1e-4)
+    # song 5 is 4th from artist 10 → progressive penalty: 0.15 * 1.5 = 0.225 → score × 0.775
+    assert scores[5] == pytest.approx(0.70 * (1.0 - 0.15 * 1.5), abs=1e-4)
 
 
 def test_diversity_zero_disables_reranking():

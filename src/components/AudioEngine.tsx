@@ -7,6 +7,7 @@ export function AudioEngine() {
   const prevTrackSeqRef = useRef<number>(0);
   const prevSeekSeqRef = useRef<number>(0);
   const isSwitchingTrackRef = useRef(false);
+  const loadGenRef = useRef<number>(0);
   // Guard against onTrackEnded firing multiple times for the same end event
   const isHandlingEndRef = useRef(false);
 
@@ -31,11 +32,13 @@ export function AudioEngine() {
     if (audioUrl === prevUrlRef.current && trackSeq === prevTrackSeqRef.current) return;
 
     const isSameUrl = audioUrl === prevUrlRef.current;
+    const gen = ++loadGenRef.current;
     prevUrlRef.current = audioUrl;
     prevTrackSeqRef.current = trackSeq;
     isHandlingEndRef.current = false;
 
     if (!audioUrl) {
+      isSwitchingTrackRef.current = false;
       audio.pause();
       audio.removeAttribute('src');
       audio.load();
@@ -55,9 +58,12 @@ export function AudioEngine() {
       if (playPromise !== undefined) {
         playPromise
           .then(() => {
-            isSwitchingTrackRef.current = false;
+            if (gen === loadGenRef.current) {
+              isSwitchingTrackRef.current = false;
+            }
           })
           .catch((err: unknown) => {
+            if (gen !== loadGenRef.current) return;
             isSwitchingTrackRef.current = false;
             const name = err instanceof Error ? err.name : '';
             if (name !== 'AbortError') {
@@ -111,7 +117,8 @@ export function AudioEngine() {
     if (!audio || seekRequest.seq === prevSeekSeqRef.current) return;
     prevSeekSeqRef.current = seekRequest.seq;
     if (Number.isFinite(seekRequest.time)) {
-      audio.currentTime = seekRequest.time;
+      const maxTime = Number.isFinite(audio.duration) && audio.duration > 0 ? audio.duration : seekRequest.time;
+      audio.currentTime = Math.max(0, Math.min(seekRequest.time, maxTime));
     }
   }, [seekRequest]);
 

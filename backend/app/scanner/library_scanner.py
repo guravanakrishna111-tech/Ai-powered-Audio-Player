@@ -1,3 +1,4 @@
+import hashlib
 import time
 from dataclasses import dataclass
 from pathlib import Path
@@ -113,8 +114,19 @@ class LibraryScanner:
 
         meta = extract_metadata(file_path)
         artist_id = self._get_or_create_artist(meta.artist or "Unknown Artist")
-        album_id = self._get_or_create_album(meta.album or "Unknown Album", artist_id, meta.year)
+        album_artist_name = meta.album_artist or meta.artist or "Unknown Artist"
+        album_artist_id = (
+            artist_id
+            if normalize_text(album_artist_name) == normalize_text(meta.artist or "Unknown Artist")
+            else self._get_or_create_artist(album_artist_name)
+        )
         artwork_path = self._save_artwork(existing["id"] if existing else None, meta.artwork_bytes)
+        album_id = self._get_or_create_album(
+            meta.album or "Unknown Album",
+            album_artist_id,
+            meta.year,
+            artwork_path=artwork_path,
+        )
 
         if existing:
             song_id = existing["id"]
@@ -178,20 +190,36 @@ class LibraryScanner:
         )
         return cur.lastrowid
 
-    def _get_or_create_album(self, title: str, artist_id: int, year: int | None) -> int:
+    def _get_or_create_album(
+        self,
+        title: str,
+        artist_id: int,
+        year: int | None,
+        artwork_path: str | None = None,
+    ) -> int:
         normalized = normalize_text(title)
         row = self.db.fetchone(
-            "SELECT id FROM albums WHERE normalized_title = ? AND album_artist_id = ?",
+            "SELECT id, year, artwork_path FROM albums WHERE normalized_title = ? AND album_artist_id = ?",
             (normalized, artist_id),
         )
         if row:
+            if (year and not row["year"]) or (artwork_path and not row["artwork_path"]):
+                self.db.execute(
+                    """
+                    UPDATE albums
+                    SET year = COALESCE(year, ?),
+                        artwork_path = COALESCE(artwork_path, ?)
+                    WHERE id = ?
+                    """,
+                    (year, artwork_path, row["id"]),
+                )
             return row["id"]
         cur = self.db.execute(
             """
-            INSERT INTO albums (title, normalized_title, album_artist_id, year)
-            VALUES (?, ?, ?, ?)
+            INSERT INTO albums (title, normalized_title, album_artist_id, year, artwork_path)
+            VALUES (?, ?, ?, ?, ?)
             """,
-            (normalize_display_name(title), normalized, artist_id, year),
+            (normalize_display_name(title), normalized, artist_id, year, artwork_path),
         )
         return cur.lastrowid
 
@@ -239,8 +267,10 @@ class LibraryScanner:
                 row = self.db.fetchone("SELECT artwork_path FROM songs WHERE id = ?", (song_id,))
                 return row["artwork_path"] if row else None
             return None
-        target = settings.artwork_dir / f"{song_id or 'new'}_{int(time.time())}.jpg"
-        target.write_bytes(artwork)
+        digest = hashlib.sha256(artwork).hexdigest()[:16]
+        target = settings.artwork_dir / f"art_{digest}.jpg"
+        if not target.exists():
+            target.write_bytes(artwork)
         return str(target)
 
     def _queue_job(self, song_id: int, job_type: str) -> None:
