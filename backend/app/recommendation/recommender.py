@@ -9,7 +9,22 @@ from fastapi import HTTPException
 from app.db.connection import Database
 from app.recommendation.audit import RecommendationAudit
 from app.recommendation.candidate_generator import CandidateGenerator
-from app.recommendation.config import ALGORITHM_VERSION, CONFIG_VERSION, DEFAULT_WEIGHTS, DIVERSITY_ARTIST_PENALTY, DIVERSITY_MAX_PER_ARTIST, RecommendationWeights
+from app.recommendation.config import (
+    ALGORITHM_VERSION,
+    CONFIG_VERSION,
+    DEFAULT_WEIGHTS,
+    DIVERSITY_ARTIST_PENALTY,
+    DIVERSITY_MAX_PER_ARTIST,
+    EXPLICIT_EXCLUDE_PENALTY,
+    EXPOSURE_PENALTY_CAP,
+    EXPOSURE_PENALTY_PER_HIT,
+    FAVORITE_BOOST,
+    NOVELTY_BOOST_MAX,
+    RECENT_EXPOSURE_WINDOW,
+    RECENT_PLAY_PENALTY,
+    RECENTLY_PLAYED_COOLDOWN_SECONDS,
+    RecommendationWeights,
+)
 from app.recommendation.diversity import apply_diversity
 from app.recommendation.explanations import build_reasons
 from app.recommendation.feature_builder import RecommendationFeatureBuilder
@@ -38,13 +53,18 @@ class RecommendationEngine:
         song_id: int,
         limit: int = 5,
         *,
+        exclude_ids: list[int] | None = None,
         diversity_max_per_artist: int | None = None,
         diversity_penalty: float | None = None,
+        novelty_boost: float | None = None,
     ) -> dict:
         """Return top-``limit`` recommendations for *song_id*.
 
         Parameters
         ----------
+        exclude_ids:
+            Recently played / client-excluded song IDs to strongly demote so
+            consecutive AI recommendations do not form indirect loops.
         diversity_max_per_artist:
             Override ``DIVERSITY_MAX_PER_ARTIST`` for this call.
             Pass ``0`` to disable diversity re-ranking entirely.
@@ -59,7 +79,14 @@ class RecommendationEngine:
         normalizer_state = self.normalizer.load()
         scored = self._score_candidates(source, candidates, normalizer_state)
 
-        # ── Stage 1: pure relevance ranking ──────────────────────────────────
+        # ── Stage 1b: user preferences & anti-loop repetition penalties ──────
+        self._apply_repetition_and_preference_adjustments(
+            scored,
+            exclude_ids=exclude_ids,
+            novelty_boost=novelty_boost,
+        )
+
+        # ── Stage 2: relevance ranking after anti-loop adjustments ───────────
         scored.sort(key=lambda item: (-item.score, item.song.artist_name or "", item.song.title or ""))
 
         # ── Stage 2: diversity re-ranking ─────────────────────────────────────
@@ -104,6 +131,93 @@ class RecommendationEngine:
             "config_version": CONFIG_VERSION,
             "weights": asdict(self.weights),
         }
+
+    def _load_recent_exposure(self) -> dict[int, int]:
+        """Count how often each song appeared in the recent recommendation history."""
+        try:
+            rows = self.db.fetchall(
+                """
+                SELECT recommended_song_id
+                FROM recommendation_history
+                ORDER BY created_at DESC
+                LIMIT ?
+                """,
+                (RECENT_EXPOSURE_WINDOW,),
+            )
+        except Exception:
+            return {}
+        counts: dict[int, int] = {}
+        for row in rows:
+            sid = int(row["recommended_song_id"])
+            counts[sid] = counts.get(sid, 0) + 1
+        return counts
+
+    def _load_last_played_map(self, song_ids: list[int]) -> dict[int, float]:
+        if not song_ids:
+            return {}
+        try:
+            placeholders = ",".join("?" for _ in song_ids)
+            rows = self.db.fetchall(
+                f"SELECT id, last_played_at FROM songs WHERE id IN ({placeholders}) AND last_played_at IS NOT NULL",
+                tuple(song_ids),
+            )
+            return {int(r["id"]): float(r["last_played_at"]) for r in rows}
+        except Exception:
+            return {}
+
+    def _apply_repetition_and_preference_adjustments(
+        self,
+        scored: list[RecommendationItem],
+        *,
+        exclude_ids: list[int] | None = None,
+        novelty_boost: float | None = None,
+    ) -> None:
+        if not scored:
+            return
+        exclude_set = set(exclude_ids or [])
+        exposure_counts = self._load_recent_exposure()
+        last_played_map = self._load_last_played_map([item.song.song_id for item in scored])
+        now = time.time()
+        max_novelty = NOVELTY_BOOST_MAX if novelty_boost is None else max(0.0, novelty_boost)
+
+        for item in scored:
+            sid = item.song.song_id
+            effective = item.score
+
+            # Gentle boost for favorited songs (user preference signal)
+            if item.song.is_favorite:
+                effective = min(1.0, effective + FAVORITE_BOOST)
+                item.breakdown.details["preference_boost"] = round(FAVORITE_BOOST, 4)
+
+            # Bounded novelty boost for less-exposed songs (breaks long-term cycles)
+            exposure = exposure_counts.get(sid, 0)
+            if max_novelty > 0.0:
+                n_boost = max_novelty / (1.0 + exposure)
+                effective = min(1.0, effective + n_boost)
+                item.breakdown.details["novelty_boost"] = round(n_boost, 4)
+
+            # Demote recently played tracks with linear cooldown recovery
+            last_played = last_played_map.get(sid)
+            if last_played is not None:
+                age = max(0.0, now - last_played)
+                if age < RECENTLY_PLAYED_COOLDOWN_SECONDS:
+                    recency_factor = 1.0 - (age / RECENTLY_PLAYED_COOLDOWN_SECONDS)
+                    penalty = RECENT_PLAY_PENALTY * recency_factor
+                    effective *= 1.0 - penalty
+                    item.breakdown.details["recent_play_penalty"] = round(penalty, 4)
+
+            # Demote frequently recommended tracks to prevent indirect loops
+            if exposure > 0:
+                exp_penalty = min(EXPOSURE_PENALTY_CAP, exposure * EXPOSURE_PENALTY_PER_HIT)
+                effective *= 1.0 - exp_penalty
+                item.breakdown.details["exposure_penalty"] = round(exp_penalty, 4)
+
+            # Strongly demote explicitly excluded tracks from client rolling history
+            if sid in exclude_set:
+                effective *= 1.0 - EXPLICIT_EXCLUDE_PENALTY
+                item.breakdown.details["exclude_penalty"] = round(EXPLICIT_EXCLUDE_PENALTY, 4)
+
+            item.score = round(effective, 4)
 
     def _score_candidates(
         self,

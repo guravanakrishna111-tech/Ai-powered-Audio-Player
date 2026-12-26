@@ -11,6 +11,9 @@ import {
   Sparkles,
   List,
   Maximize2,
+  AlertCircle,
+  RotateCcw,
+  X,
 } from 'lucide-react';
 import { useState } from 'react';
 import { usePlayerStore } from '../stores/playerStore';
@@ -36,6 +39,7 @@ export function PlayerBar({ onNavigate }: PlayerBarProps) {
     repeat,
     playMode,
     favoriteOverrides,
+    lastPlaybackError,
     togglePlay,
     next,
     previous,
@@ -45,6 +49,8 @@ export function PlayerBar({ onNavigate }: PlayerBarProps) {
     cycleRepeat,
     togglePlayMode,
     toggleFavorite,
+    playSong,
+    resetPlaybackErrors,
   } = usePlayerStore();
   const [popping, setPopping] = useState(false);
 
@@ -72,6 +78,34 @@ export function PlayerBar({ onNavigate }: PlayerBarProps) {
 
   return (
     <footer className="player-bar">
+      {lastPlaybackError && (
+        <div className="player-error-banner" role="alert">
+          <AlertCircle size={15} className="player-error-icon" />
+          <span className="player-error-text">{lastPlaybackError}</span>
+          {currentSong && (
+            <button
+              type="button"
+              className="player-error-btn"
+              onClick={() => {
+                resetPlaybackErrors();
+                void playSong(currentSong);
+              }}
+              title="Retry playing this track"
+            >
+              <RotateCcw size={13} />
+              <span>Retry</span>
+            </button>
+          )}
+          <button
+            type="button"
+            className="player-error-close"
+            onClick={resetPlaybackErrors}
+            aria-label="Dismiss playback error"
+          >
+            <X size={14} />
+          </button>
+        </div>
+      )}
       <div className="player-track">
         {currentSong ? (
           <>

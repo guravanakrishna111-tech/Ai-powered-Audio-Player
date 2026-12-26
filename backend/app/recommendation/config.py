@@ -15,6 +15,24 @@ DIVERSITY_MAX_PER_ARTIST: int = 2
 # 0.15 → effective_score = original_score × 0.85
 DIVERSITY_ARTIST_PENALTY: float = 0.15
 
+# ── Repetition prevention & cooldowns ────────────────────────────────────────
+# Cooldown window (seconds) during which a recently played song is demoted.
+RECENTLY_PLAYED_COOLDOWN_SECONDS: float = 3600.0
+# Rolling window of recent recommendation_history rows used to measure exposure.
+RECENT_EXPOSURE_WINDOW: int = 100
+# Penalty applied to tracks explicitly passed in `exclude_ids` (rolling client history).
+EXPLICIT_EXCLUDE_PENALTY: float = 0.75
+# Max penalty applied to tracks played within RECENTLY_PLAYED_COOLDOWN_SECONDS.
+RECENT_PLAY_PENALTY: float = 0.40
+# Penalty per recent recommendation exposure inside RECENT_EXPOSURE_WINDOW (capped).
+EXPOSURE_PENALTY_PER_HIT: float = 0.06
+EXPOSURE_PENALTY_CAP: float = 0.36
+# Gentle boost for user-favorited songs.
+FAVORITE_BOOST: float = 0.06
+# Bounded novelty boost for less-exposed tracks inside RECENT_EXPOSURE_WINDOW.
+# Decays smoothly as exposure grows: NOVELTY_BOOST_MAX / (1 + exposure).
+NOVELTY_BOOST_MAX: float = 0.14
+
 
 @dataclass(slots=True, frozen=True)
 class RecommendationWeights:

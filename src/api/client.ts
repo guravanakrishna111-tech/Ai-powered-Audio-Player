@@ -48,8 +48,13 @@ export const api = {
     request<{ song_id: number; is_favorite: boolean }>(`/api/songs/${songId}/favorite`, { method: 'POST' }),
   recordPlay: (songId: number) =>
     request<{ ok: boolean }>(`/api/songs/${songId}/played`, { method: 'POST' }),
-  getRecommendations: (songId: number, limit = 5) =>
-    request<RecommendationResponse>(`/api/recommendations/${songId}?limit=${limit}`),
+  getRecommendations: (songId: number, limit = 5, excludeIds?: number[]) => {
+    const query = new URLSearchParams({ limit: String(limit) });
+    if (excludeIds && excludeIds.length > 0) {
+      query.set('exclude_ids', excludeIds.join(','));
+    }
+    return request<RecommendationResponse>(`/api/recommendations/${songId}?${query}`);
+  },
 
   // Playlists
   getPlaylists: () => request<{ playlists: Playlist[] }>('/api/playlists'),
